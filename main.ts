@@ -16,7 +16,7 @@ function wordCount(text: string): number {
   return text.trim().split(/\s+/).filter(Boolean).length;
 }
 
-function validate(text: string): void {
+function checkCharacterGate(text: string): void {
   const chars = [...text].length;
   if (chars < 1 || chars > 160) {
     throw new Error(`entry must be 1-160 characters, got ${chars}`);
@@ -27,24 +27,44 @@ function validate(text: string): void {
   if (/[\r\n]/.test(text)) {
     throw new Error("entry must be a single line with no line breaks");
   }
+}
+
+function checkWordGate(text: string): void {
   const words = wordCount(text);
   if (words > 25) {
     throw new Error(`entry must be at most 25 words, got ${words}`);
   }
+}
+
+function checkSentenceGate(text: string): void {
   const terminators = (text.match(/[.!?]/g) ?? []).length;
   if (terminators !== 1) {
     throw new Error(`entry must be exactly one sentence, got ${terminators} terminators`);
   }
 }
 
+function validate(text: string): void {
+  checkCharacterGate(text);
+  checkWordGate(text);
+  checkSentenceGate(text);
+}
+
+function writeEntry(outDir: string, text: string): void {
+  // Write exactly the sentence — no trailing newline, so the file stays a
+  // single line with no line breaks.
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(join(outDir, "entry.txt"), text, "utf8");
+}
+
+// Resolve the grader-supplied output directory first: without it there is
+// nowhere to write, so fail loudly instead of writing to a default path.
 const outDir = process.env.MAKEFUN_OUTPUT_DIR;
 if (!outDir) {
   throw new Error("MAKEFUN_OUTPUT_DIR is not set");
 }
 
+// Gate before write: a review that breaks the bounty limits (too long, too
+// many words, or more than one sentence) must never reach entry.txt.
 validate(REVIEW);
 
-// Write exactly the sentence — no trailing newline, so the file stays a
-// single line with no line breaks.
-mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, "entry.txt"), REVIEW, "utf8");
+writeEntry(outDir, REVIEW);
